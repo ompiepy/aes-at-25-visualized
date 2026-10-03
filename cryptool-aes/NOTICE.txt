@@ -1,0 +1,15 @@
+CrypTool Online AES Animation
+
+Source: https://github.com/cryptool-org/cto/tree/master/_ctoApps/aes-animation
+Upstream commit: e5dcd3c086f8b6c965f52402c1a46dac0522509f
+Project: CrypTool Online contributors
+Animation implementation: Elias Schmittel
+Original Flash animation: Enrique Zabala
+
+This directory contains a production build of the upstream AES animation.
+Only the iframe sizing and language lookup were adapted so it can run locally
+inside the presentation without the original CrypTool parent page.
+
+The repository includes the Apache License 2.0, reproduced as
+LICENSE-APACHE-2.0.txt. The AES animation package declares the ISC license.
+Its bundled Rijndael implementation includes MIT-licensed code by Jaemin Noh.

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>One Bit Changes Everything — AES at 25, Visualized</title>
+  <style>
+    :root{
+      --ink:#f7f4ec;--muted:#9eaaa9;--bg:#07110f;--panel:#0b1c18;--line:#20443a;
+      --mint:#4cf0b3;--cyan:#43c7ff;--amber:#ffbe55;--red:#ff6079;--violet:#a98aff;
+      --cell:clamp(44px,5.2vw,76px);--radius:18px;
+    }
+    *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    body{background:radial-gradient(circle at 82% 15%,#10372f 0,transparent 31%),linear-gradient(135deg,#050b0a,#071511 55%,#08100f)}
+    button,input{font:inherit}.deck{width:100%;height:100%;position:relative}.slide{position:absolute;inset:0;padding:clamp(38px,5vw,78px) clamp(38px,6vw,96px) 72px;display:grid;grid-template-rows:auto 1fr;gap:28px;opacity:0;transform:translateX(30px) scale(.99);pointer-events:none;transition:.4s cubic-bezier(.2,.75,.2,1)}
+    .slide.active{opacity:1;transform:none;pointer-events:auto}.slide.past{transform:translateX(-30px) scale(.99)}
+    .kicker{color:var(--mint);font:700 12px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;margin-bottom:12px}
+    h1,h2,h3,p{margin:0} h1{font-size:clamp(46px,7vw,112px);line-height:.92;letter-spacing:-.055em;max-width:1080px}h2{font-size:clamp(34px,4.4vw,66px);line-height:.96;letter-spacing:-.045em;max-width:1050px}h3{font-size:clamp(20px,2vw,31px);line-height:1.1}
+    .lede{font-size:clamp(18px,1.65vw,27px);line-height:1.45;color:#d6dedb;max-width:840px}.small{font-size:13px;color:var(--muted);line-height:1.45}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    .accent{color:var(--mint)}.amber{color:var(--amber)}.red{color:var(--red)}.cyan{color:var(--cyan)}
+    .topline{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.slide-no{font:700 12px ui-monospace,monospace;color:#6c817a;letter-spacing:.12em}
+    .content{min-height:0;display:flex;align-items:center}.split{width:100%;display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(30px,5vw,85px);align-items:center}.split.wide-right{grid-template-columns:.78fr 1.22fr}.stack{display:flex;flex-direction:column;gap:22px}
+    .big-number{font-size:clamp(110px,19vw,290px);line-height:.72;font-weight:850;letter-spacing:-.08em;color:var(--mint);text-shadow:0 0 80px #4cf0b33b}.yearline{display:flex;align-items:center;gap:18px;font:700 clamp(20px,2.5vw,40px) ui-monospace,monospace}.yearline i{height:2px;flex:1;background:linear-gradient(90deg,var(--mint),transparent)}
+    .grid{display:grid;grid-template-columns:repeat(4,var(--cell));grid-template-rows:repeat(4,var(--cell));gap:8px;perspective:800px}.byte{display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#12352d,#0a1c18);font:700 clamp(15px,1.5vw,22px) ui-monospace,monospace;box-shadow:0 10px 22px #0005;transition:transform .45s,background .45s,color .45s,border-color .45s,opacity .3s}.byte.hot{background:var(--mint);color:#03110d;border-color:var(--mint);transform:translateY(-5px) rotateX(7deg);box-shadow:0 13px 32px #4cf0b34a}.byte.changed{border-color:var(--amber);color:var(--amber);background:#2b2514}.byte.dim{opacity:.25}
+    .cover{grid-template-rows:1fr}.cover .content{align-items:stretch}.cover-main{display:grid;grid-template-columns:1.2fr .8fr;gap:60px;align-items:center;width:100%}.cover-meta{margin-top:32px;display:flex;gap:28px;align-items:center;color:#c6d1ce;font-size:16px}.cover-meta b{color:var(--ink)}.cover-grid{position:relative;display:grid;place-items:center}.cover-grid:before{content:"";position:absolute;width:130%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#4cf0b329,transparent 64%);filter:blur(10px)}
+    .bit-toggle{display:flex;align-items:center;gap:16px}.toggle{width:76px;height:40px;border-radius:999px;background:#18312b;border:1px solid #31554c;padding:4px;cursor:pointer}.toggle-knob{width:30px;height:30px;border-radius:50%;background:var(--mint);transition:.25s}.toggle.on .toggle-knob{transform:translateX(35px);background:var(--amber)}
+    .metric{font-size:clamp(44px,6vw,92px);line-height:1;font-weight:850;letter-spacing:-.05em}.bar{height:12px;background:#122a24;border-radius:99px;overflow:hidden}.bar>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--mint),var(--amber));transition:width .6s}
+    .controls{display:flex;gap:10px;flex-wrap:wrap}.btn{appearance:none;border:1px solid #31554c;background:#102a23;color:var(--ink);padding:11px 16px;border-radius:999px;cursor:pointer;font-weight:720;transition:.2s}.btn:hover,.btn.active{background:var(--mint);border-color:var(--mint);color:#06130f;transform:translateY(-1px)}.btn.warn:hover,.btn.warn.active{background:var(--amber);border-color:var(--amber)}
+    .transport{display:grid;grid-template-columns:auto auto auto 1fr auto;gap:9px;align-items:center}.transport .btn{min-width:46px;padding:10px 13px}.scrubber{accent-color:var(--mint);width:100%}.speed{border:1px solid #31554c;background:#102a23;color:var(--ink);padding:9px;border-radius:10px}.key-words{display:flex;gap:9px;align-items:stretch}.word{border-left:3px solid var(--mint);background:#0c211c;padding:14px 12px;font:700 clamp(13px,1.2vw,17px)/1.55 ui-monospace,monospace;min-width:92px}.word small{display:block;color:var(--muted);font-size:10px}.key-op{color:var(--amber);font:800 clamp(19px,2.2vw,30px) ui-monospace,monospace}
+    .inputline{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center}.inputline label{font:700 12px ui-monospace,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.09em}.hexinput{min-width:0;width:100%;border:1px solid #31554c;border-radius:10px;background:#06100e;color:var(--mint);padding:12px;font:600 14px ui-monospace,monospace;outline:none}.hexinput:focus{border-color:var(--mint);box-shadow:0 0 0 3px #4cf0b31f}
+    .round-label{font:800 clamp(24px,3vw,44px) ui-monospace,monospace;color:var(--mint)}.round-track{display:flex;gap:5px;align-items:end;height:145px}.round-track .rbar{flex:1;min-width:5px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,var(--amber),#693d1a);height:var(--h);opacity:.95;transition:.5s}.round-track .rbar:first-child{background:var(--cyan)}
+    .formula{font:700 clamp(18px,2vw,30px) ui-monospace,monospace;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);line-height:1.5}.xorline{font:700 clamp(15px,1.55vw,23px) ui-monospace,monospace;word-break:break-all;color:#c7d5d1}.xorline strong{color:var(--amber)}
+    .shot-stage{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start}.shot{margin:0;position:relative;overflow:hidden;border-radius:16px;border:1px solid #294b42;background:#0a1714;box-shadow:0 24px 60px #0007;cursor:zoom-in}.shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}.shot figcaption{padding:16px 18px 18px;min-height:94px}.shot b{display:block;font-size:18px;margin-bottom:5px}.source{color:#86a098;font:11px ui-monospace,monospace}.source a{color:inherit}.proof{position:absolute;top:12px;right:12px;background:#06100ee6;border:1px solid var(--mint);color:var(--mint);border-radius:99px;padding:6px 9px;font:700 10px ui-monospace,monospace;letter-spacing:.07em}
+    .pattern-wrap{display:grid;grid-template-columns:1fr auto 1fr;gap:25px;align-items:center;width:100%;height:390px}.pixels{display:grid;grid-template-columns:repeat(12,1fr);width:100%;max-width:480px;aspect-ratio:1.4;border:1px solid var(--line);background:#07110f;padding:6px;gap:2px;border-radius:14px;justify-self:center}.px{background:#0d2b23;border-radius:2px}.px.on{background:var(--mint)}.cipherblocks{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;align-content:center;width:100%;max-width:390px;justify-self:center}.cb{aspect-ratio:1;border-radius:5px;background:hsl(var(--h),75%,52%);transition:.35s}.mode-arrow{font:800 44px ui-monospace,monospace;color:var(--muted)}
+    .danger-list{display:grid;gap:14px}.danger{border-top:1px solid #4a2b2f;padding-top:14px;display:grid;grid-template-columns:42px 1fr;gap:15px;align-items:start}.danger i{font-style:normal;color:var(--red);font:800 25px ui-monospace,monospace}.danger p{color:#c9d3d0;line-height:1.45}.code{background:#040a09;border:1px solid #233f38;border-radius:14px;padding:20px;font:600 clamp(13px,1.25vw,18px)/1.7 ui-monospace,monospace;color:#d2dfdb;white-space:pre-wrap}.code .good{color:var(--mint)}.code .bad{color:var(--red)}
+    .recipe{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%;background:var(--line);border:1px solid var(--line)}.recipe>div{background:#081511;padding:30px 22px;min-height:190px}.recipe span{display:block;color:var(--mint);font:800 13px ui-monospace,monospace;margin-bottom:26px}.recipe b{font-size:22px;display:block;margin-bottom:12px}.recipe p{font-size:15px;line-height:1.45;color:#b9c7c3}
+    .method-shell{width:100%;display:grid;grid-template-rows:auto 1fr;gap:24px}.method-tabs{display:flex;gap:10px;align-items:center}.method-stage{min-height:430px;display:grid;align-items:center}.method-flow{display:grid;grid-template-columns:auto minmax(170px,.55fr) auto;gap:32px;align-items:center;justify-content:center}.method-grid{--cell:clamp(39px,4vw,58px)}.method-grid .byte{cursor:pointer}.method-grid .byte.selected{background:var(--amber);color:#171004;border-color:var(--amber);transform:scale(1.08);box-shadow:0 0 34px #ffbe5570}.method-grid.rows .byte:nth-child(4n+1){border-color:#43c7ff;color:#43c7ff}.method-grid.rows .byte:nth-child(4n+2){border-color:#4cf0b3;color:#4cf0b3}.method-grid.rows .byte:nth-child(4n+3){border-color:#ffbe55;color:#ffbe55}.method-grid.rows .byte:nth-child(4n){border-color:#a98aff;color:#a98aff}.method-explain{text-align:center}.method-explain .symbol{font:850 clamp(34px,4vw,65px) ui-monospace,monospace;color:var(--mint);margin-bottom:14px}.method-explain p{font-size:17px;line-height:1.45;color:#bdcbc7}.method-caption{margin-top:18px;text-align:center;color:#9dafaa;font:700 13px ui-monospace,monospace}.mix-layout{display:grid;grid-template-columns:auto auto auto;gap:34px;align-items:center;justify-content:center}.column-bytes{display:grid;gap:9px}.column-bytes b{display:grid;place-items:center;width:64px;height:64px;border:1px solid var(--line);border-radius:11px;background:#102a23;font:800 20px ui-monospace,monospace}.mix-matrix{font:800 clamp(17px,1.7vw,25px)/1.55 ui-monospace,monospace;color:var(--cyan);padding:14px 22px;border-left:2px solid var(--muted);border-right:2px solid var(--muted)}.mix-formula{margin-top:22px;text-align:center;color:#d9e2df;font:700 clamp(14px,1.4vw,20px) ui-monospace,monospace}.triple-grid{display:grid;grid-template-columns:auto 50px auto 50px auto;gap:18px;align-items:center;justify-content:center}.triple-grid .op{font:850 34px ui-monospace,monospace;color:var(--amber);text-align:center}.pulse .selected{animation:pulseByte .9s ease both}.flow-in{animation:flowIn .55s ease both}@keyframes pulseByte{50%{transform:scale(1.17);box-shadow:0 0 45px #ffbe55aa}}@keyframes flowIn{from{opacity:.2;transform:translateX(22px)}to{opacity:1;transform:none}}
+    .slide.embed-slide{padding:0;display:block;background:#020706}.embed-slide .content,.embed-shell{position:absolute;inset:0;width:100%;height:100%!important;display:block;min-height:0}.cryptool-frame{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;background:#fff}.embed-chrome{position:absolute;inset:0;z-index:4;pointer-events:none}.manual-controls{position:absolute;right:24px;bottom:24px;display:flex;gap:10px;align-items:center;padding:9px;border:1px solid #31554c;background:#07110fee;border-radius:999px;box-shadow:0 18px 48px #000a;pointer-events:auto}.manual-controls .btn{min-width:98px}.manual-controls .step-next{min-width:178px;background:var(--mint);border-color:var(--mint);color:#06130f}.manual-controls .step-next:hover{background:#82f8cf}.manual-controls .step-next.playing{background:var(--amber);border-color:var(--amber)}.manual-controls .deck-next{border-color:#6c817a}.cryptool-active .nav,.cryptool-active .notes{display:none}
+    .nav{position:fixed;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none}.progress{width:min(560px,56vw);height:3px;background:#183029}.progress i{display:block;height:100%;width:0;background:var(--mint);transition:.35s}.navhint{position:absolute;right:26px;color:#60766f;font:11px ui-monospace,monospace}.notes{position:fixed;bottom:17px;left:26px;color:#60766f;font:11px ui-monospace,monospace;z-index:21}.toast{position:fixed;top:18px;left:50%;transform:translate(-50%,-90px);background:#f8f3e8;color:#07110f;padding:11px 18px;border-radius:99px;font-weight:760;transition:.3s;z-index:30}.toast.show{transform:translate(-50%,0)}
+    .sources{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 46px;align-content:center;font-size:14px;line-height:1.5}.sources p{border-top:1px solid var(--line);padding-top:10px;color:#bdcbc7}.sources a{color:var(--mint)}.lightbox{position:fixed;inset:0;background:#010504eb;z-index:50;display:none;place-items:center;padding:40px}.lightbox.open{display:grid}.lightbox img{max-width:95vw;max-height:88vh;object-fit:contain;border:1px solid #416e61;box-shadow:0 30px 100px #000}.lightbox button{position:absolute;right:26px;top:22px}
+    @media(max-width:900px){.slide{padding:32px 26px 68px}.split,.split.wide-right,.cover-main{grid-template-columns:1fr;gap:24px}.cover-grid{display:none}.shot-stage{grid-template-columns:1fr 1fr}.shot:last-child{display:none}.recipe{grid-template-columns:1fr 1fr}.pattern-wrap,.method-flow{grid-template-columns:1fr}.mode-arrow{display:none}.content{overflow:auto;align-items:flex-start}.grid{--cell:52px}.sources{grid-template-columns:1fr}.triple-grid{transform:scale(.7);transform-origin:top left}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  </style>
+</head>
+<body>
+<div class="deck" id="deck">
+  <section class="slide cover active" data-title="Cover">
+    <div class="content cover-main">
+      <div>
+        <div class="kicker">OWASP Kathmandu Meetup 0x09</div>
+        <h1>One Bit Changes <span class="accent">Everything</span></h1>
+        <p class="lede" style="margin-top:25px">AES at 25, visualized</p>
+        <div class="cover-meta"><span><b>Om Prakash Sharma</b><br>Lead AI/ML Engineer, acAIberry</span><span class="mono">2026</span></div>
+      </div>
+      <div class="cover-grid"><div class="grid" id="coverGrid"></div></div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="The one-bit question">
+    <header class="topline"><div><div class="kicker">A live question</div><h2>How far can one bit travel?</h2></div><span class="slide-no">02</span></header>
+    <div class="content split">
+      <div class="stack">
+        <p class="lede">AES turns a tiny input change into a ciphertext that looks unrelated. Toggle one bit and watch the distance.</p>
+        <div class="bit-toggle"><button class="toggle" id="heroToggle" aria-label="Flip one bit"><div class="toggle-knob"></div></button><span class="mono" id="heroBit">bit 0 = 0</span></div>
+        <div><div class="metric"><span id="heroDistance">0</span><span class="amber"> / 128</span></div><div class="small">ciphertext bits changed</div></div>
+        <div class="bar"><span id="heroBar" style="width:0"></span></div>
+      </div>
+      <div class="grid" id="heroGrid"></div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="AES block anatomy">
+    <header class="topline"><div><div class="kicker">The state</div><h2>Sixteen bytes become a 4×4 workspace</h2></div><span class="slide-no">03</span></header>
+    <div class="content split">
+      <div class="grid" id="anatomyGrid"></div>
+      <div class="stack">
+        <p class="lede">AES reads a 128-bit block by columns. Every round transforms this state with the key.</p>
+        <div class="formula"><span class="cyan">128-bit block</span><br>16 bytes × 8 bits</div>
+        <p class="small">AES-128 uses 10 rounds. AES-192 uses 12. AES-256 uses 14. The block size stays 128 bits.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Round laboratory">
+    <header class="topline"><div><div class="kicker">Interactive round laboratory</div><h2 id="roundTitle">Initial state</h2></div><span class="slide-no">04</span></header>
+    <div class="content split wide-right">
+      <div class="stack">
+        <div class="inputline"><label>Plaintext</label><input class="hexinput" id="plainInput" maxlength="32" value="00112233445566778899aabbccddeeff"></div>
+        <div class="inputline"><label>Key</label><input class="hexinput" id="keyInput" maxlength="32" value="000102030405060708090a0b0c0d0e0f"></div>
+        <div class="transport"><button class="btn" id="stepBack" aria-label="Previous step">◀</button><button class="btn active" id="playRounds" aria-label="Play animation">Play</button><button class="btn" id="stepForward" aria-label="Next step">▶</button><input class="scrubber" id="roundScrubber" type="range" min="0" max="41" value="0" aria-label="AES animation position"><select class="speed" id="roundSpeed" aria-label="Animation speed"><option value="1100">1×</option><option value="650">2×</option><option value="350">3×</option></select></div>
+        <div class="controls" id="roundControls"></div>
+        <p class="small" id="roundNote">FIPS 197 test vector. Select a transformation or use the arrow keys.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:38px;align-items:center">
+        <div class="grid" id="roundGrid"></div>
+        <div class="stack"><div class="round-label" id="roundIndex">INPUT</div><div class="xorline" id="stateHex"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Key schedule">
+    <header class="topline"><div><div class="kicker">Key schedule</div><h2>One key expands into eleven round keys</h2></div><span class="slide-no">05</span></header>
+    <div class="content split wide-right">
+      <div class="stack">
+        <p class="lede">AES-128 derives 176 bytes of key material. Every round receives a different 128-bit key.</p>
+        <div class="controls" id="keyControls"></div>
+        <div class="formula"><span class="cyan">RotWord</span> + <span class="accent">SubWord</span> + <span class="amber">Rcon</span> + XOR</div>
+        <div class="key-words" id="keyWords"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:center"><div class="grid" id="keyGrid"></div><div><div class="round-label" id="keyRoundLabel">KEY 00</div><p class="small" style="margin-top:14px">Round keys do not repeat. The key schedule supplies fresh material to every AddRoundKey step.</p></div></div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Four transformations">
+    <header class="topline"><div><div class="kicker">Inside one round</div><h2 id="methodTitle">SubBytes replaces every byte</h2></div><span class="slide-no">06</span></header>
+    <div class="content"><div class="method-shell">
+      <div class="method-tabs" id="methodTabs"><button class="btn active" data-method="subbytes">SubBytes</button><button class="btn" data-method="shiftrows">ShiftRows</button><button class="btn" data-method="mixcolumns">MixColumns</button><button class="btn" data-method="addroundkey">AddRoundKey</button><button class="btn warn" id="replayMethod">Replay</button></div>
+      <div class="method-stage" id="methodStage"></div>
+    </div></div>
+  </section>
+
+  <section class="slide embed-slide" data-title="CrypTool animation">
+    <div class="content"><div class="embed-shell" id="test-container">
+      <iframe class="cryptool-frame" id="cryptoolFrame" src="cryptool-aes/frame.html" title="CrypTool AES and Rijndael animation" sandbox="allow-scripts allow-forms allow-same-origin" allowfullscreen></iframe>
+      <div class="embed-chrome">
+        <div class="manual-controls" aria-label="CrypTool manual playback controls">
+          <button class="btn" id="cryptoolBack">← Back</button>
+          <button class="btn step-next" id="cryptoolNext">Play next step ▶</button>
+          <button class="btn" id="cryptoolFullscreen" title="Toggle browser full screen">Full screen</button>
+          <button class="btn deck-next" id="cryptoolContinue">Continue deck</button>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="slide" data-title="Avalanche effect">
+    <header class="topline"><div><div class="kicker">Avalanche effect</div><h2>Diffusion builds round by round</h2></div><span class="slide-no">08</span></header>
+    <div class="content split">
+      <div class="stack">
+        <div class="controls"><button class="btn active" id="flipAgain">Flip bit 0</button><button class="btn" id="randomBit">Choose another bit</button></div>
+        <div><div class="metric"><span id="avDistance">65</span><span class="amber"> bits</span></div><div class="small">final ciphertext Hamming distance</div></div>
+        <div class="xorline">A&nbsp; <span id="cipherA"></span><br>B&nbsp; <strong id="cipherB"></strong></div>
+      </div>
+      <div><div class="round-track" id="roundTrack"></div><div class="small mono" style="margin-top:12px">changed bits after each completed round</div></div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="AES at 25">
+    <header class="topline"><div><div class="kicker">A standard with staying power</div><h2>Twenty-five years of public scrutiny</h2></div><span class="slide-no">09</span></header>
+    <div class="content split wide-right">
+      <div class="stack"><div class="big-number">25</div><div class="yearline"><span>2001</span><i></i><span>2026</span></div><p class="lede">NIST standardized Rijndael as AES in FIPS 197. The 2023 update made editorial changes and no technical change to the algorithm.</p></div>
+      <figure class="shot"><img src="assets/nist.png" alt="Official NIST FIPS 197 Advanced Encryption Standard page"><span class="proof">OFFICIAL SOURCE</span><figcaption><b>FIPS 197</b><span class="source"><a href="https://csrc.nist.gov/pubs/fips/197/final">NIST Computer Security Resource Center</a></span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="slide" data-title="AES in current systems">
+    <header class="topline"><div><div class="kicker">AES in current systems</div><h2>Your laptop, phone, and cloud bucket</h2></div><span class="slide-no">10</span></header>
+    <div class="content shot-stage">
+      <figure class="shot"><img src="assets/bitlocker.png" alt="Microsoft Learn BitLocker documentation"><span class="proof">XTS-AES</span><figcaption><b>Windows BitLocker</b><span class="small">Device encryption defaults to XTS-AES 128-bit.</span><br><span class="source"><a href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/#device-encryption">Microsoft Learn</a></span></figcaption></figure>
+      <figure class="shot"><img src="assets/android.png" alt="Android file-based encryption documentation"><span class="proof">AES-256-XTS</span><figcaption><b>Android file encryption</b><span class="small">AES-256-XTS is the default file-content algorithm.</span><br><span class="source"><a href="https://source.android.com/docs/security/features/encryption/file-based#enabling-file-based-encryption">Android Open Source Project</a></span></figcaption></figure>
+      <figure class="shot"><img src="assets/s3.png" alt="Amazon S3 server-side encryption documentation showing AES-GCM"><span class="proof">AES-256-GCM</span><figcaption><b>Amazon S3</b><span class="small">New uploads use server-side encryption by default.</span><br><span class="source"><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingServerSideEncryption.html">AWS documentation</a></span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Modes change the result">
+    <header class="topline"><div><div class="kicker">The cipher is only one component</div><h2>Equal blocks can reveal a pattern</h2></div><span class="slide-no">11</span></header>
+    <div class="content stack" style="width:100%">
+      <div class="controls"><button class="btn warn active" data-mode="ecb">ECB</button><button class="btn" data-mode="gcm">GCM with unique nonce</button></div>
+      <div class="pattern-wrap"><div class="pixels" id="plainPattern" aria-label="repeating plaintext pattern"></div><div class="mode-arrow">⇢</div><div class="cipherblocks" id="cipherPattern"></div></div>
+      <p class="lede" id="modeMessage">ECB encrypts equal plaintext blocks into equal ciphertext blocks. Structure survives.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Implementation failures">
+    <header class="topline"><div><div class="kicker">Failure laboratory</div><h2>AES can be strong while the application fails</h2></div><span class="slide-no">12</span></header>
+    <div class="content split wide-right">
+      <div class="danger-list">
+        <div class="danger"><i>01</i><p><b>Nonce or IV reuse</b><br>Repeated inputs can expose relationships between messages or break authentication.</p></div>
+        <div class="danger"><i>02</i><p><b>Hardcoded keys</b><br>A key shipped with the application becomes extractable shared secret.</p></div>
+        <div class="danger"><i>03</i><p><b>Encryption without authentication</b><br>An attacker can tamper with ciphertext without knowing the key.</p></div>
+        <div class="danger"><i>04</i><p><b>Passwords encrypted with AES</b><br>Stolen keys reveal every password. Passwords need a slow one-way hash.</p></div>
+      </div>
+      <div class="stack">
+        <div class="controls" id="failureControls"><button class="btn active" data-fail="nonce">Nonce reuse</button><button class="btn" data-fail="key">Hardcoded key</button><button class="btn" data-fail="password">Password storage</button></div>
+        <div class="code" id="failureCode"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Authenticated encryption demo">
+    <header class="topline"><div><div class="kicker">Live browser demo</div><h2>AES-GCM protects secrecy and integrity</h2></div><span class="slide-no">13</span></header>
+    <div class="content split">
+      <div class="stack">
+        <div class="inputline"><label>Message</label><input class="hexinput" id="gcmMessage" value="OWASP Kathmandu 0x09" maxlength="80"></div>
+        <div class="controls"><button class="btn active" id="gcmEncrypt">Encrypt with a fresh nonce</button><button class="btn warn" id="gcmTamper">Tamper with ciphertext</button></div>
+        <p class="lede" id="gcmResult">Run the demo. The browser will generate a temporary AES-256 key and a 96-bit nonce.</p>
+      </div>
+      <div class="code" id="gcmCode">nonce      waiting…
+ciphertext waiting…
+tag         included by Web Crypto</div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Secure coding checklist">
+    <header class="topline"><div><div class="kicker">Practical OWASP guidance</div><h2>Use the right primitive for the job</h2></div><span class="slide-no">14</span></header>
+    <div class="content"><div class="recipe">
+      <div><span>DATA</span><b>AES-GCM</b><p>Use authenticated encryption. Store the nonce beside the ciphertext. Never repeat it with the same key.</p></div>
+      <div><span>KEYS</span><b>Vault or KMS</b><p>Separate keys from application code. Rotate them and restrict which service identities can use them.</p></div>
+      <div><span>PASSWORDS</span><b>Argon2id</b><p>Use a memory-hard password hash with a unique salt. Password storage does not need decryption.</p></div>
+      <div><span>BOUNDARIES</span><b>Threat model</b><p>Encryption cannot fix an exposed endpoint, compromised process, or authorization flaw.</p></div>
+    </div></div>
+  </section>
+
+  <section class="slide" data-title="Closing">
+    <header class="topline"><div><div class="kicker">The takeaway</div><h2>One bit changes everything.<br><span class="accent">One design choice can too.</span></h2></div><span class="slide-no">15</span></header>
+    <div class="content split">
+      <div class="stack"><p class="lede">AES still earns trust. Applications must earn the rest through authenticated modes, unique nonces, sound key management, and purpose-built password hashing.</p><div class="formula">Om Prakash Sharma<br><span class="accent">ompie.py@gmail.com</span></div></div>
+      <div class="grid" id="closingGrid"></div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Sources">
+    <header class="topline"><div><div class="kicker">Sources</div><h2>Standards and implementation guidance</h2></div><span class="slide-no">16</span></header>
+    <div class="content sources">
+      <p><a href="https://doi.org/10.6028/NIST.FIPS.197-upd1">NIST FIPS 197-upd1</a><br>Advanced Encryption Standard, updated May 2023.</p>
+      <p><a href="https://csrc.nist.gov/pubs/fips/197/final">NIST CSRC FIPS 197 page</a><br>Publication record and editorial update note.</p>
+      <p><a href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/#device-encryption">Microsoft BitLocker overview</a><br>Windows device encryption and XTS-AES default.</p>
+      <p><a href="https://source.android.com/docs/security/features/encryption/file-based#enabling-file-based-encryption">Android file-based encryption</a><br>AES-256-XTS file contents guidance.</p>
+      <p><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingServerSideEncryption.html">Amazon S3 SSE-S3</a><br>Default encryption and AES-256-GCM.</p>
+      <p><a href="https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html">OWASP Cryptographic Storage Cheat Sheet</a><br>Modes, key management, and algorithm guidance.</p>
+      <p><a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html">OWASP Password Storage Cheat Sheet</a><br>Argon2id and password hashing guidance.</p>
+      <p><a href="https://legacy.cryptool.org/en/cto/aes-animation">CrypTool AES Animation</a><br>Original Flash animation by Enrique Zabala. Web implementation by Elias Schmittel and CrypTool contributors.</p>
+      <p class="small">Screenshots captured from the official pages on 2 October 2026. AES round demo uses the FIPS 197 AES-128 test vector.</p>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Expanded official screenshot"><button class="btn" id="closeLightbox">Close</button><img id="lightboxImage" alt="Expanded official source screenshot"></div>
+<div class="notes">← → navigate · F fullscreen</div><div class="nav"><div class="progress"><i id="progress"></i></div><span class="navhint" id="navhint"></span></div>
+
+<script>
+const S=[0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16];
+const R=[0,1,2,4,8,16,32,64,128,27,54];
+const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+const fromHex=s=>new Uint8Array((s.match(/[0-9a-f]{2}/gi)||[]).map(x=>parseInt(x,16)));
+const xor=(a,b)=>a.map((v,i)=>v^b[i]);
+const sub=a=>a.map(v=>S[v]);
+const shift=a=>{let o=new Uint8Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[r+4*c]=a[r+4*((c+r)%4)];return o};
+const xt=x=>((x<<1)^((x&128)?0x11b:0))&255;
+const mix=a=>{let o=new Uint8Array(16);for(let c=0;c<4;c++){let i=4*c,x=a.slice(i,i+4),t=x[0]^x[1]^x[2]^x[3];o[i]=x[0]^t^xt(x[0]^x[1]);o[i+1]=x[1]^t^xt(x[1]^x[2]);o[i+2]=x[2]^t^xt(x[2]^x[3]);o[i+3]=x[3]^t^xt(x[3]^x[0])}return o};
+function expand(k){let w=new Uint8Array(176);w.set(k);let n=16,r=1,tmp=new Uint8Array(4);while(n<176){tmp.set(w.slice(n-4,n));if(n%16===0){tmp=new Uint8Array([S[tmp[1]]^R[r++],S[tmp[2]],S[tmp[3]],S[tmp[0]]])}for(let i=0;i<4;i++){w[n]=w[n-16]^tmp[i];n++}}return Array.from({length:11},(_,i)=>w.slice(i*16,i*16+16))}
+function aesTrace(input,key){let keys=expand(key),s=input.slice(),steps=[{label:'Initial state',short:'INPUT',state:s.slice(),note:'The 128-bit plaintext enters the state by columns.'}];s=xor(s,keys[0]);steps.push({label:'AddRoundKey 0',short:'ARK 0',state:s.slice(),note:'XOR combines the plaintext with the first round key.'});let rounds=[s.slice()];for(let r=1;r<=10;r++){s=sub(s);steps.push({label:`Round ${r}: SubBytes`,short:`R${r} SUB`,state:s.slice(),note:'A nonlinear S-box replaces every byte.'});s=shift(s);steps.push({label:`Round ${r}: ShiftRows`,short:`R${r} SHIFT`,state:s.slice(),note:'Rows rotate by 0, 1, 2, and 3 positions.'});if(r<10){s=mix(s);steps.push({label:`Round ${r}: MixColumns`,short:`R${r} MIX`,state:s.slice(),note:'Each column mixes in the finite field GF(2⁸).'})}s=xor(s,keys[r]);steps.push({label:`Round ${r}: AddRoundKey`,short:`R${r} KEY`,state:s.slice(),note:'XOR combines the state with this round key.'});rounds.push(s.slice())}return{steps,rounds,out:s}}
+const bitCount=x=>{let n=0;for(;x;x&=x-1)n++;return n};
+const distance=(a,b)=>a.reduce((n,v,i)=>n+bitCount(v^b[i]),0);
+function makeGrid(el,bytes,changed=[]){el.innerHTML='';for(let r=0;r<4;r++)for(let c=0;c<4;c++){let i=r+4*c,d=document.createElement('div');d.className='byte'+(changed.includes(i)?' changed':'');d.dataset.index=i;d.textContent=(bytes[i]??0).toString(16).padStart(2,'0');el.append(d)}}
+const basePlain=fromHex('00112233445566778899aabbccddeeff'),baseKey=fromHex('000102030405060708090a0b0c0d0e0f');
+let cover=basePlain.slice();makeGrid(document.querySelector('#coverGrid'),cover);setInterval(()=>{cover=cover.map((v,i)=>(v+S[(v+i)&255])&255);makeGrid(document.querySelector('#coverGrid'),cover);document.querySelectorAll('#coverGrid .byte').forEach((x,i)=>i%5===0&&x.classList.add('hot'))},1500);
+makeGrid(document.querySelector('#anatomyGrid'),basePlain);document.querySelectorAll('#anatomyGrid .byte').forEach((x,i)=>{x.style.transitionDelay=`${i*25}ms`;if(i<4)x.classList.add('hot')});makeGrid(document.querySelector('#closingGrid'),aesTrace(basePlain,baseKey).out);
+
+let heroOn=false;const heroA=aesTrace(basePlain,baseKey).out;function updateHero(){let p=basePlain.slice();if(heroOn)p[0]^=1;let b=aesTrace(p,baseKey).out,d=distance(heroA,b);document.querySelector('#heroDistance').textContent=d;document.querySelector('#heroBar').style.width=(d/128*100)+'%';document.querySelector('#heroBit').textContent=`bit 0 = ${heroOn?1:0}`;document.querySelector('#heroToggle').classList.toggle('on',heroOn);makeGrid(document.querySelector('#heroGrid'),b,heroOn?b.map((v,i)=>v!==heroA[i]?i:-1).filter(i=>i>=0):[])}updateHero();document.querySelector('#heroToggle').onclick=()=>{heroOn=!heroOn;updateHero()};
+
+let trace=aesTrace(basePlain,baseKey),step=0,roundTimer=null;const controls=document.querySelector('#roundControls'),scrubber=document.querySelector('#roundScrubber');['INPUT','ARK 0','R1 SUB','R1 SHIFT','R1 MIX','R1 KEY','R2 KEY','R5 KEY','R10 KEY'].forEach(label=>{let b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=()=>{stopRounds();let idx=trace.steps.findIndex(s=>s.short===label);if(idx>=0){step=idx;renderStep()}};controls.append(b)});
+function renderStep(){let s=trace.steps[step];document.querySelector('#roundTitle').textContent=s.label;document.querySelector('#roundIndex').textContent=s.short;document.querySelector('#stateHex').textContent=hex(s.state);document.querySelector('#roundNote').textContent=s.note;scrubber.max=trace.steps.length-1;scrubber.value=step;makeGrid(document.querySelector('#roundGrid'),s.state);[...controls.children].forEach(x=>x.classList.toggle('active',x.textContent===s.short))}
+function stopRounds(){clearInterval(roundTimer);roundTimer=null;document.querySelector('#playRounds').textContent='Play';document.querySelector('#playRounds').classList.add('active')}
+function playRounds(){if(roundTimer){stopRounds();return}document.querySelector('#playRounds').textContent='Pause';roundTimer=setInterval(()=>{if(step>=trace.steps.length-1){stopRounds();return}step++;renderStep()},+document.querySelector('#roundSpeed').value)}
+document.querySelector('#playRounds').onclick=playRounds;document.querySelector('#stepBack').onclick=()=>{stopRounds();step=Math.max(0,step-1);renderStep()};document.querySelector('#stepForward').onclick=()=>{stopRounds();step=Math.min(trace.steps.length-1,step+1);renderStep()};scrubber.oninput=()=>{stopRounds();step=+scrubber.value;renderStep()};document.querySelector('#roundSpeed').onchange=()=>{if(roundTimer){stopRounds();playRounds()}};renderStep();
+let roundKeys=expand(baseKey),keyRound=0;const keyControls=document.querySelector('#keyControls');for(let r=0;r<=10;r++){let b=document.createElement('button');b.className='btn';b.textContent=r;b.onclick=()=>{keyRound=r;renderKey()};keyControls.append(b)}
+function renderKey(){let k=roundKeys[keyRound];makeGrid(document.querySelector('#keyGrid'),k);document.querySelector('#keyRoundLabel').textContent=`KEY ${String(keyRound).padStart(2,'0')}`;document.querySelector('#keyWords').innerHTML=Array.from({length:4},(_,c)=>`<div class="word"><small>W${keyRound*4+c}</small>${hex(k.slice(c*4,c*4+4))}</div>`).join('');[...keyControls.children].forEach((x,i)=>x.classList.toggle('active',i===keyRound))}renderKey();
+function validateRoundInputs(){let p=fromHex(document.querySelector('#plainInput').value),k=fromHex(document.querySelector('#keyInput').value);if(p.length===16&&k.length===16){stopRounds();trace=aesTrace(p,k);roundKeys=expand(k);step=0;keyRound=0;renderStep();renderKey()}else toast('Use exactly 32 hexadecimal characters')}
+document.querySelector('#plainInput').onchange=validateRoundInputs;document.querySelector('#keyInput').onchange=validateRoundInputs;
+
+let method='subbytes',methodByte=0,methodRow=1,methodCol=0;const methodStage=document.querySelector('#methodStage'),methodTitle=document.querySelector('#methodTitle');
+const addSelected=(grid,indices)=>grid.querySelectorAll('.byte').forEach(b=>b.classList.toggle('selected',indices.includes(+b.dataset.index)));
+function methodStates(){let input=trace.steps[1].state.slice(),subbed=sub(input),shifted=shift(subbed),mixed=mix(shifted),key=roundKeys[1],added=xor(mixed,key);return{input,subbed,shifted,mixed,key,added}}
+function renderMethod(){let x=methodStates();document.querySelectorAll('[data-method]').forEach(b=>b.classList.toggle('active',b.dataset.method===method));
+  if(method==='subbytes'){
+    methodTitle.textContent='SubBytes replaces every byte';methodStage.innerHTML='<div class="method-flow"><div><div class="grid method-grid" id="methodBefore"></div><div class="method-caption">state before substitution</div></div><div class="method-explain"><div class="symbol" id="sboxMap"></div><p>The high nibble selects an S-box row. The low nibble selects a column.</p></div><div><div class="grid method-grid flow-in" id="methodAfter"></div><div class="method-caption">state after substitution</div></div></div>';makeGrid(document.querySelector('#methodBefore'),x.input);makeGrid(document.querySelector('#methodAfter'),x.subbed);addSelected(document.querySelector('#methodBefore'),[methodByte]);addSelected(document.querySelector('#methodAfter'),[methodByte]);let a=x.input[methodByte],b=x.subbed[methodByte];document.querySelector('#sboxMap').innerHTML=`${a.toString(16).padStart(2,'0')} <span class="amber">↦</span> ${b.toString(16).padStart(2,'0')}`;document.querySelectorAll('#methodBefore .byte').forEach(el=>el.onclick=()=>{methodByte=+el.dataset.index;renderMethod()});
+  }else if(method==='shiftrows'){
+    methodTitle.textContent='ShiftRows moves bytes across columns';methodStage.innerHTML='<div class="method-flow"><div><div class="grid method-grid rows" id="methodBefore"></div><div class="method-caption">after SubBytes</div></div><div class="method-explain"><div class="symbol">0, 1, 2, 3</div><p>Each row rotates left by its row number. Select a row to trace it.</p><div class="controls" id="rowControls" style="justify-content:center;margin-top:18px"></div></div><div><div class="grid method-grid rows flow-in" id="methodAfter"></div><div class="method-caption">after ShiftRows</div></div></div>';makeGrid(document.querySelector('#methodBefore'),x.subbed);makeGrid(document.querySelector('#methodAfter'),x.shifted);let indices=[0,1,2,3].map(c=>methodRow+4*c);addSelected(document.querySelector('#methodBefore'),indices);addSelected(document.querySelector('#methodAfter'),indices);for(let r=0;r<4;r++){let b=document.createElement('button');b.className='btn'+(r===methodRow?' active':'');b.textContent=`row ${r}`;b.onclick=()=>{methodRow=r;renderMethod()};document.querySelector('#rowControls').append(b)}
+  }else if(method==='mixcolumns'){
+    methodTitle.textContent='MixColumns combines four bytes';let col=x.shifted.slice(methodCol*4,methodCol*4+4),out=x.mixed.slice(methodCol*4,methodCol*4+4),f=xt(col[0])^(xt(col[1])^col[1])^col[2]^col[3];methodStage.innerHTML=`<div><div class="controls" id="colControls" style="justify-content:center;margin-bottom:18px"></div><div class="mix-layout"><div class="column-bytes">${[...col].map(v=>`<b>${v.toString(16).padStart(2,'0')}</b>`).join('')}</div><div class="mix-matrix">02 03 01 01<br>01 02 03 01<br>01 01 02 03<br>03 01 01 02</div><div class="column-bytes flow-in">${[...out].map(v=>`<b>${v.toString(16).padStart(2,'0')}</b>`).join('')}</div></div><div class="mix-formula">02×${col[0].toString(16).padStart(2,'0')} ⊕ 03×${col[1].toString(16).padStart(2,'0')} ⊕ ${col[2].toString(16).padStart(2,'0')} ⊕ ${col[3].toString(16).padStart(2,'0')} = <span class="accent">${f.toString(16).padStart(2,'0')}</span></div></div>`;for(let c=0;c<4;c++){let b=document.createElement('button');b.className='btn'+(c===methodCol?' active':'');b.textContent=`column ${c}`;b.onclick=()=>{methodCol=c;renderMethod()};document.querySelector('#colControls').append(b)}
+  }else{
+    methodTitle.textContent='AddRoundKey combines state and key';methodStage.innerHTML='<div><div class="triple-grid"><div><div class="grid method-grid" id="methodBefore"></div><div class="method-caption">mixed state</div></div><div class="op">⊕</div><div><div class="grid method-grid" id="methodKey"></div><div class="method-caption">round key 01</div></div><div class="op">=</div><div><div class="grid method-grid flow-in" id="methodAfter"></div><div class="method-caption">round 1 output</div></div></div><div class="mix-formula" id="xorFormula"></div></div>';makeGrid(document.querySelector('#methodBefore'),x.mixed);makeGrid(document.querySelector('#methodKey'),x.key);makeGrid(document.querySelector('#methodAfter'),x.added);['#methodBefore','#methodKey','#methodAfter'].forEach(id=>{let g=document.querySelector(id);addSelected(g,[methodByte]);g.querySelectorAll('.byte').forEach(el=>el.onclick=()=>{methodByte=+el.dataset.index;renderMethod()})});document.querySelector('#xorFormula').innerHTML=`${x.mixed[methodByte].toString(16).padStart(2,'0')} ⊕ ${x.key[methodByte].toString(16).padStart(2,'0')} = <span class="accent">${x.added[methodByte].toString(16).padStart(2,'0')}</span>`
+  }}
+document.querySelectorAll('[data-method]').forEach(b=>b.onclick=()=>{method=b.dataset.method;renderMethod()});document.querySelector('#replayMethod').onclick=()=>{methodStage.classList.remove('pulse');void methodStage.offsetWidth;methodStage.classList.add('pulse');renderMethod()};renderMethod();
+
+let flipBit=0;function renderAvalanche(){let p=basePlain.slice();p[Math.floor(flipBit/8)]^=1<<(flipBit%8);let a=aesTrace(basePlain,baseKey),b=aesTrace(p,baseKey),ds=a.rounds.map((x,i)=>distance(x,b.rounds[i]));document.querySelector('#avDistance').textContent=distance(a.out,b.out);document.querySelector('#cipherA').textContent=hex(a.out);document.querySelector('#cipherB').textContent=hex(b.out);document.querySelector('#flipAgain').textContent=`Flip bit ${flipBit}`;document.querySelector('#roundTrack').innerHTML=ds.map((d,i)=>`<span class="rbar" style="--h:${Math.max(4,d/128*135)}px" title="Round ${i}: ${d} bits"></span>`).join('')}renderAvalanche();document.querySelector('#randomBit').onclick=()=>{flipBit=Math.floor(Math.random()*128);renderAvalanche()};
+
+const art=['000000111111','000001111110','000011001100','000110000110','001100000011','001101101011','001100000011','001101001011','001100111011','000110000110','000011111100','000001111000'];let cells=art.join('').split('');document.querySelector('#plainPattern').innerHTML=cells.map(v=>`<span class="px ${v==='1'?'on':''}"></span>`).join('');
+function renderMode(mode){let palette=new Map(),blocks=[];for(let i=0;i<64;i++){let signature=cells.slice(i*2,i*2+8).join('');let hue;if(mode==='ecb'){if(!palette.has(signature))palette.set(signature,(signature.split('').reduce((a,v,j)=>a+(+v)*(j+17),0)*29)%360);hue=palette.get(signature)}else hue=(i*137+Math.random()*80)%360;blocks.push(`<span class="cb" style="--h:${hue}"></span>`)}document.querySelector('#cipherPattern').innerHTML=blocks.join('');document.querySelector('#modeMessage').textContent=mode==='ecb'?'ECB encrypts equal plaintext blocks into equal ciphertext blocks. Structure survives.':'A unique nonce makes repeated content produce different ciphertext. GCM also detects tampering.';document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x.dataset.mode===mode))}renderMode('ecb');document.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>renderMode(x.dataset.mode));
+
+const failContent={nonce:`<span class="bad">same nonce + same key</span>\nC₁ ⊕ C₂ = P₁ ⊕ P₂\n\nThe keystream cancels. Message structure leaks.`,key:`const KEY = <span class="bad">"prod-secret-2026"</span>\n\nAnyone who can inspect the app can recover it.\nUse a vault or KMS and short-lived service identity.`,password:`<span class="bad">AES(password, masterKey)</span>\n\nA stolen master key exposes every password.\n<span class="good">Argon2id(password, uniqueSalt)</span>\n\nSlow, salted, one-way verification.`};function renderFail(k){document.querySelector('#failureCode').innerHTML=failContent[k];document.querySelectorAll('[data-fail]').forEach(x=>x.classList.toggle('active',x.dataset.fail===k))}renderFail('nonce');document.querySelectorAll('[data-fail]').forEach(x=>x.onclick=()=>renderFail(x.dataset.fail));
+
+let gcmState=null;const enc=new TextEncoder();const fmt=b=>hex(new Uint8Array(b));document.querySelector('#gcmEncrypt').onclick=async()=>{try{let key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']),nonce=crypto.getRandomValues(new Uint8Array(12)),plain=enc.encode(document.querySelector('#gcmMessage').value),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},key,plain));gcmState={key,nonce,cipher};document.querySelector('#gcmCode').textContent=`nonce      ${fmt(nonce)}\nciphertext ${fmt(cipher).slice(0,64)}${cipher.length>32?'…':''}\ntag         ${fmt(cipher.slice(-16))}`;document.querySelector('#gcmResult').textContent='Encryption succeeded. The authentication tag travels with the ciphertext.'}catch(e){document.querySelector('#gcmResult').textContent='Web Crypto requires a secure or local context. Open through localhost if this browser blocks it.'}};
+document.querySelector('#gcmTamper').onclick=async()=>{if(!gcmState){toast('Encrypt a message first');return}let c=gcmState.cipher.slice();c[0]^=1;try{await crypto.subtle.decrypt({name:'AES-GCM',iv:gcmState.nonce},gcmState.key,c);document.querySelector('#gcmResult').textContent='Unexpected: tampered data decrypted.'}catch(e){document.querySelector('#gcmResult').innerHTML='<span class="red">Authentication failed.</span> One changed bit caused decryption to reject the message.'}};
+
+const lightbox=document.querySelector('#lightbox'),lightboxImage=document.querySelector('#lightboxImage');document.querySelectorAll('.shot img').forEach(img=>img.onclick=()=>{lightboxImage.src=img.src;lightbox.classList.add('open')});document.querySelector('#closeLightbox').onclick=()=>lightbox.classList.remove('open');lightbox.onclick=e=>{if(e.target===lightbox)lightbox.classList.remove('open')};
+
+const cryptoolFrame=document.querySelector('#cryptoolFrame');
+const cryptoolNext=document.querySelector('#cryptoolNext');let cryptoolPlayTimer=null;
+function cryptoolCommand(action){cryptoolFrame.contentWindow?.postMessage({source:'aes-deck',action},'*')}
+function cryptoolPause(){clearTimeout(cryptoolPlayTimer);cryptoolPlayTimer=null;cryptoolCommand('pause');cryptoolNext.classList.remove('playing');cryptoolNext.textContent='Play next step ▶'}
+function cryptoolPlayStep(){if(cryptoolPlayTimer){cryptoolPause();return}cryptoolCommand('play');cryptoolNext.classList.add('playing');cryptoolNext.textContent='Pause ❚❚';cryptoolPlayTimer=setTimeout(cryptoolPause,500)}
+function cryptoolStep(direction){cryptoolPause();cryptoolCommand(direction>0?'forward':'back')}
+document.querySelector('#cryptoolBack').onclick=()=>cryptoolStep(-1);cryptoolNext.onclick=cryptoolPlayStep;document.querySelector('#cryptoolFullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();document.querySelector('#cryptoolContinue').onclick=()=>go(current+1);
+
+const slides=[...document.querySelectorAll('.slide')];let current=0;function go(n){if(roundTimer&&n!==current)stopRounds();if(slides[current]?.classList.contains('embed-slide')&&n!==current)cryptoolPause();current=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>{s.classList.toggle('active',i===current);s.classList.toggle('past',i<current)});document.body.classList.toggle('cryptool-active',slides[current]?.classList.contains('embed-slide'));document.querySelector('#progress').style.width=((current+1)/slides.length*100)+'%';document.querySelector('#navhint').textContent=`${String(current+1).padStart(2,'0')} / ${slides.length}`;history.replaceState(null,'','#'+(current+1))}function toast(s){let t=document.querySelector('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;let inCryptool=slides[current]?.classList.contains('embed-slide');if(['ArrowRight',' ','PageDown'].includes(e.key)){e.preventDefault();inCryptool?cryptoolPlayStep():go(current+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();inCryptool?cryptoolStep(-1):go(current-1)}if(e.key==='Home')go(0);if(e.key==='End')go(slides.length-1);if(e.key.toLowerCase()==='f')document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();if(slides[current]?.dataset.title==='Round laboratory'&&['ArrowUp','ArrowDown'].includes(e.key)){step=Math.max(0,Math.min(trace.steps.length-1,step+(e.key==='ArrowDown'?1:-1)));renderStep()}});let startX=0;document.addEventListener('touchstart',e=>startX=e.touches[0].clientX,{passive:true});document.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>60){if(slides[current]?.classList.contains('embed-slide'))dx<0?cryptoolPlayStep():cryptoolStep(-1);else go(current+(dx<0?1:-1))}},{passive:true});go(Math.max(0,parseInt(location.hash.slice(1)||'1')-1));
+</script>
+</body>
+</html>
